@@ -1031,7 +1031,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-  const scriptURL = "https://script.google.com/macros/s/AKfycbxvi81e49bSE7SAmTcD-m7a9__CIJra6MAzpgIjnnJqXyMBzKpI1fUIR2mK8qfggro/exec";
+  const scriptURL = "https://script.google.com/macros/s/AKfycbzQvGeY_8kdUC5mRJ1az6qyV6hpjmmi0glwyWHhiaAkx1cbUiUntFDzY_dsqN--OMI/exec";
   let subStoreSearchRows = [];
   let subStoreLocationRows = [];
   let subStoreSnapshotCache = null;
@@ -1069,7 +1069,7 @@
 
   function subStoreAnswerState(rows) {
     if (!rows.length) return "empty";
-    if (rows.some(row => String(row.verificationAnswer || "").toUpperCase() === "NO")) return "mismatch";
+    if (rows.some(row => ["NO", "NOT_FOUND"].includes(String(row.verificationAnswer || "").toUpperCase()))) return "mismatch";
     if (rows.some(row => !isSubStoreChecked(row))) return "pending";
     if (rows.some(row => String(row.verificationAnswer || "").toUpperCase() !== "YES")) return "unknown";
     return "checked";
@@ -1518,6 +1518,7 @@ function getSubStoreCellValue(row, key) {
 
 function getSubStoreWmsCheck(row) {
   if (!isSubStoreChecked(row)) return "Not checked";
+  if (String(row.verificationAnswer || "").toUpperCase() === "NOT_FOUND") return "No stock";
   const norm = value => String(value ?? "").trim().toUpperCase();
   const pairs = [[row.fileNo, row.actFileNo], [row.subcon, row.actSubcon], [row.storageArea, row.actRack], [row.lotNumber, row.actLot]];
   const systemText = String(row.quantity ?? "").trim().replace(/,/g, "");
@@ -1723,7 +1724,7 @@ function refreshSubStoreD365Summary() {
 function renderInventoryDashboard(rows) {
   const checked = rows.filter(isSubStoreChecked).length;
   const comparisonCounts = { Match:0, Mismatch:0, Incomplete:0 };
-  rows.filter(isSubStoreChecked).forEach(row => { const status = getSubStoreWmsCheck(row); if (Object.hasOwn(comparisonCounts, status)) comparisonCounts[status]++; });
+  rows.filter(isSubStoreChecked).forEach(row => { const status = getSubStoreWmsCheck(row); if (status === "No stock") comparisonCounts.Mismatch++; else if (Object.hasOwn(comparisonCounts, status)) comparisonCounts[status]++; });
   document.getElementById("overviewMatch").textContent = comparisonCounts.Match.toLocaleString();
   document.getElementById("overviewMismatch").textContent = comparisonCounts.Mismatch.toLocaleString();
   document.getElementById("overviewIncomplete").textContent = comparisonCounts.Incomplete.toLocaleString();
@@ -1788,7 +1789,7 @@ function renderSubStoreSearchTable(rows, sourceRowCount) {
   }
   const sorted = [...rows].sort((a, b) => `${a.fileNo}|${a.lotNumber}|${a.storageArea}`.localeCompare(`${b.fileNo}|${b.lotNumber}|${b.storageArea}`));
   body.innerHTML = sorted.map(row => `
-    <tr class="${String(row.verificationAnswer || '').toUpperCase() === 'YES' ? 'inventory-answer-yes' : String(row.verificationAnswer || '').toUpperCase() === 'NO' ? 'inventory-answer-no' : ''}">
+    <tr class="${String(row.verificationAnswer || '').toUpperCase() === 'YES' ? 'inventory-answer-yes' : ['NO','NOT_FOUND'].includes(String(row.verificationAnswer || '').toUpperCase()) ? 'inventory-answer-no' : ''}">
       <td>${escapeHtml(row.fileNo || "-")}</td>
       <td>${escapeHtml(row.subcon || "-")}</td>
       <td>${escapeHtml(row.storageArea || "-")}</td>
@@ -1802,7 +1803,7 @@ function renderSubStoreSearchTable(rows, sourceRowCount) {
       <td class="text-end">${formatSubStoreQuantity(row.actQty)}</td>
       <td>${escapeHtml(row.actPackage || "-")}</td>
       <td class="text-end">${formatSubStoreQuantity(row.delta)}</td>
-      <td><span class="summary-status ${getSubStoreWmsCheck(row) === "Match" ? "checked" : getSubStoreWmsCheck(row) === "Mismatch" ? "different" : "missing"}" title="Compared with current WMS values; older records may have overwritten original values">${escapeHtml(getSubStoreWmsCheck(row))}</span></td>
+      <td><span class="summary-status ${getSubStoreWmsCheck(row) === "Match" ? "checked" : ["Mismatch", "No stock"].includes(getSubStoreWmsCheck(row)) ? "different" : "missing"}" title="Compared with current WMS values; older records may have overwritten original values">${escapeHtml(getSubStoreWmsCheck(row))}</span></td>
       <td>${escapeHtml(row.recordedBy || "-")}</td>
       <td>${escapeHtml(formatSubStoreDateTime(row.recordedAt))}</td>
     </tr>`).join("");

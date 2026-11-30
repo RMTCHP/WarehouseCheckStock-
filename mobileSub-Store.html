@@ -256,7 +256,7 @@
   </main>
 
   <script>
-    const scriptURL = "https://script.google.com/macros/s/AKfycbxvi81e49bSE7SAmTcD-m7a9__CIJra6MAzpgIjnnJqXyMBzKpI1fUIR2mK8qfggro/exec";
+    const scriptURL = "https://script.google.com/macros/s/AKfycbzQvGeY_8kdUC5mRJ1az6qyV6hpjmmi0glwyWHhiaAkx1cbUiUntFDzY_dsqN--OMI/exec";
     const state = { username:"", password:"", rows:[], selected:null, rackGroup:"", rackLocation:"", detailMode:"", detailReturnView:"listView", prdOptions:[], prdSelected:[], prdLoading:false, prdInvalid:false, prdRequestId:0, prdLoaded:false, packageConfirmed:false };
     let rowsByRackLocation = new Map();
     let dataVersion = null, syncInProgress = false, syncPending = false, sessionId = 0, detailEpoch = 0;
@@ -266,7 +266,7 @@
     const number = value => { const raw = String(value ?? "").replace(/,/g, "").trim(); if (!raw) return null; const result = Number(raw); return Number.isFinite(result) ? result : null; };
     const quantity = value => { const parsed = number(value); return parsed === null ? "-" : parsed.toLocaleString("en-US", { maximumFractionDigits:2 }); };
     const hasActual = row => [row.actRack,row.actLot,row.actQty,row.actPackage].some(value => text(value) !== "");
-    const answerState = rows => !rows.length ? "" : rows.some(row => text(row.verificationAnswer).toUpperCase() === "NO") ? "mismatch" : rows.some(row => !hasActual(row)) ? "pending" : rows.some(row => text(row.verificationAnswer).toUpperCase() !== "YES") ? "unknown" : "completed";
+    const answerState = rows => !rows.length ? "" : rows.some(row => ["NO","NOT_FOUND"].includes(text(row.verificationAnswer).toUpperCase())) ? "mismatch" : rows.some(row => !hasActual(row)) ? "pending" : rows.some(row => text(row.verificationAnswer).toUpperCase() !== "YES") ? "unknown" : "completed";
     const makeRackLocations = (prefixes, max) => prefixes.flatMap(prefix => Array.from({ length:max }, (_, index) => `${prefix}-${index + 1}`));
     const RACK_MAP = {
       A: [...makeRackLocations(["AA", "AB", "AC", "AD"], 8), "AAA"],
@@ -633,7 +633,25 @@
     });
     $("rackGroupBack").addEventListener("click", () => { renderRackGroups(); showView("rackGroupView"); });
     $("locationBack").addEventListener("click", () => selectRackGroup(state.rackGroup));
-    $("verifyYes").addEventListener("click", () => setDetailMode("confirm")); $("verifyNo").addEventListener("click", () => setDetailMode("edit"));
+    async function chooseNoReason() {
+      const choice = await Swal.fire({ title:"Record does not match", text:"Choose how to continue.", icon:"question", showDenyButton:true, showCancelButton:true, confirmButtonText:"Edit details", denyButtonText:"No stock", cancelButtonText:"Cancel" });
+      if (choice.isConfirmed) return setDetailMode("edit");
+      if (!choice.isDenied || !state.selected) return;
+      const row = state.selected, lot = text(row.lotNumber), rack = text(row.storageArea);
+      if (!lot || !rack) return Swal.fire({ icon:"error", title:"Cannot record no stock", text:"The WMS record must have a rack and lot. Contact the administrator." });
+      const confirm = await Swal.fire({ title:"Confirm no stock?", text:"No stock found in this location. Actual quantity will be 0. Any previously saved PRD selections for this record will be removed.", icon:"warning", showCancelButton:true, confirmButtonText:"Save no stock", cancelButtonText:"Cancel" });
+      if (!confirm.isConfirmed || state.selected !== row) return;
+      showLoading("Saving no stock...");
+      try {
+        const result = await api("saveActual", { username:state.username, password:state.password, recordKey:row.recordKey, expectedRevision:row.revision, actRack:rack, actLot:lot, actQty:"0", actPackage:"0 x 0 + 0", actPrd:"[]", notFound:"true" });
+        Object.assign(row, { actRack:rack, actLot:lot, actQty:0, actPackage:"0 x 0 + 0", actPrd:result.actPrd, actFileNo:result.actFileNo, actSubcon:result.actSubcon, delta:result.delta, recordedBy:state.username, recordedAt:result.recordedAt, verificationAnswer:result.verificationAnswer, revision:result.revision });
+        Swal.close(); await Swal.fire({ icon:"success", title:"No stock recorded" }); selectRackGroup(state.rackGroup);
+      } catch (error) {
+        if (error.code === 'RECORD_CHANGED') { syncPending = true; $('syncNotice').classList.remove('hidden'); }
+        Swal.close(); await Swal.fire({ icon:"error", title:error.code === 'RECORD_CHANGED' ? "Record changed" : "Save failed", text:error.message });
+      }
+    }
+    $("verifyYes").addEventListener("click", () => setDetailMode("confirm")); $("verifyNo").addEventListener("click", chooseNoReason);
     $("detailFile").addEventListener("change", () => { if (state.detailMode === "edit") syncSubconWithFileNo(); });
     $("confirmPackage").addEventListener("click", confirmPackage);
     $("editPackage").addEventListener("click", () => { setPackageConfirmed(false); $("packageA").focus(); });
