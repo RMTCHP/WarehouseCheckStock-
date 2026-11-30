@@ -57,7 +57,7 @@
     .rack-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
     .rack-card { min-height:122px; padding:15px; border:1px solid #fed7aa; border-radius:15px; color:var(--brand-dark); text-align:left; background:linear-gradient(145deg,#fff7ed,#ffedd5); cursor:pointer; transition:transform .15s,box-shadow .15s,border .15s; }
     .rack-card:hover { border-color:#fb923c; transform:translateY(-2px); box-shadow:0 10px 18px rgba(194,65,12,.16); }
-    .rack-card.disabled { color:#98a2b3; border-color:#eaecf0; background:#f8fafc; cursor:not-allowed; }
+    .rack-card.disabled { color:#66758a; border-color:#eaecf0; background:#f8fafc; cursor:pointer; }
     .rack-card.disabled:hover { transform:none; box-shadow:none; border-color:#eaecf0; }
     .rack-card.completed { color:#166534; border-color:#86efac; background:linear-gradient(145deg,#f0fdf4,#dcfce7); }
     .rack-card.mismatch { color:#991b1b; border-color:#fca5a5; background:#fef2f2; }
@@ -97,6 +97,7 @@
     .location-card.mismatch, .location-section.special-rack .location-card.mismatch { color:#991b1b; border-color:#fca5a5; background:#fef2f2; }
     .location-card.unknown, .location-section.special-rack .location-card.unknown { color:#475569; border-color:#cbd5e1; background:#f1f5f9; }
     .location-card:disabled, .location-section.special-rack .location-card:disabled { color:#98a2b3; border-color:#eaecf0; background:#f8fafc; cursor:not-allowed; }
+    .location-card.empty-location, .location-section.special-rack .location-card.empty-location { color:#66758a; border-color:#dce3eb; background:#f1f5f9; cursor:pointer; }
     .location-card:disabled:hover, .location-section.special-rack .location-card:disabled:hover { transform:none; color:#98a2b3; background:#f8fafc; }
     .empty { padding:26px 14px; color:var(--muted); text-align:center; font-size:13px; }
     .detail-head { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
@@ -256,7 +257,7 @@
   </main>
 
   <script>
-    const scriptURL = "https://script.google.com/macros/s/AKfycbzQvGeY_8kdUC5mRJ1az6qyV6hpjmmi0glwyWHhiaAkx1cbUiUntFDzY_dsqN--OMI/exec";
+    const scriptURL = "https://script.google.com/macros/s/AKfycbzIHMHEirlCvY_uBjqJ2D6Jrz_RYhxJN02vJerI7pnu_MhRO0pOU_rt8ich1NM693c/exec";
     const state = { username:"", password:"", rows:[], selected:null, rackGroup:"", rackLocation:"", detailMode:"", detailReturnView:"listView", prdOptions:[], prdSelected:[], prdLoading:false, prdInvalid:false, prdRequestId:0, prdLoaded:false, packageConfirmed:false };
     let rowsByRackLocation = new Map();
     let dataVersion = null, syncInProgress = false, syncPending = false, sessionId = 0, detailEpoch = 0;
@@ -356,12 +357,12 @@
         const status = answerState(records);
         const checkedRate = records.length ? (checked / records.length) * 100 : 0;
         const summary = hasData ? `<div class="rack-total"><b>${records.length}</b><span>Total records</span></div><div class="rack-progress" style="--checked-rate:${checkedRate}%;--checked-min:${checked ? "4px" : "0"};"><i></i></div><div class="rack-summary"><span class="checked">Checked ${checked}</span><span class="pending">Pending ${pending}</span></div>` : "";
-        return `<button type="button" class="rack-card ${hasData ? "" : "disabled"} ${status}" data-group="${group}" ${hasData ? "" : "disabled"}><strong>Rack ${group}</strong>${hasData ? summary : "<span>No data</span>"}</button>`;
+        return `<button type="button" class="rack-card ${hasData ? "" : "disabled"} ${status}" data-group="${group}"><strong>Rack ${group}</strong>${hasData ? summary : "<span>No data</span>"}</button>`;
       }).join("");
       document.querySelectorAll(".rack-card[data-group]:not(:disabled)").forEach(card => card.addEventListener("click", () => selectRackGroup(card.dataset.group)));
     }
     function selectRackGroup(group) {
-      if (!RACK_MAP[group]?.some(location => getRowsForRackLocation(location).length)) return;
+      if (!RACK_MAP[group]) return;
       state.rackGroup = group;
       $("rackLocationTitle").textContent = `Rack ${group} Locations`;
       const locationGroups = RACK_MAP[group].reduce((groups, location) => {
@@ -378,7 +379,7 @@
           const locationRows = getRowsForRackLocation(location);
           const hasData = locationRows.length > 0;
           const status = answerState(locationRows);
-          return `<button type="button" class="location-card ${status}" data-location="${location}" ${hasData ? "" : "disabled"}>${location}</button>`;
+          return `<button type="button" class="location-card ${status} ${hasData ? "" : "empty-location"}" data-location="${location}">${location}</button>`;
         }).join("")}</div></section>`;
       }).join("");
       document.querySelectorAll(".location-card:not(:disabled)").forEach(card => card.addEventListener("click", () => selectRackLocation(card.dataset.location)));
@@ -388,6 +389,7 @@
       state.rackLocation = location;
       $("selectedRackLabel").textContent = location;
       const records = getRowsForRackLocation(location);
+      if (!records.length) { openFoundRecord(location); return; }
       if (records.length === 1) {
         state.detailReturnView = "rackLocationView";
         openRecord(records[0].recordKey);
@@ -417,7 +419,8 @@
       const computed = a === null || b === null || c === null || a < 0 || b < 0 || c < 0 ? null : (a * b) + c;
       const actQty = Number.isFinite(computed) ? computed : null;
       $("actQtyPreview").textContent = actQty === null ? "-" : quantity(actQty);
-      const delta = actQty === null ? null : actQty - (number($("detailQuantity").value) ?? 0);
+      const systemQty = number($("detailQuantity").value);
+      const delta = actQty === null || systemQty === null ? null : actQty - systemQty;
       const deltaEl = $("deltaPreview");
       deltaEl.textContent = delta === null ? "-" : `${delta > 0 ? "+" : ""}${quantity(delta)}`;
       deltaEl.className = delta > 0 ? "positive" : delta < 0 ? "negative" : "";
@@ -534,6 +537,8 @@
     }
 
     async function confirmPackage() {
+      if (state.selected?.foundDraft && (!text($("detailFile").value) || !text($("detailSubcon").value) || !state.selected.d365Code)) return Swal.fire({ icon:"warning", title:"Check File No.", text:"Select a File No. with one unambiguous D365 Code and Subcon in the imported inventory." });
+      if (state.selected?.foundDraft && !text($("detailLot").value)) return Swal.fire({ icon:"warning", title:"Enter Lot Number" });
       const values = ["packageA", "packageB", "packageC"].map(id => number($(id).value));
       if (values.some(value => value === null) || !Number.isFinite(values[0] * values[1] + values[2])) return Swal.fire({ icon:"warning", title:"Complete Actual Count", text:"Enter valid numbers for Act Package A, B and C. Enter 0 when applicable." });
       if (values.some(value => value < 0)) return Swal.fire({ icon:"warning", title:"Invalid Actual Count", text:"Act Package values cannot be negative." });
@@ -546,16 +551,17 @@
 
     function setDetailMode(mode) {
       state.detailMode = mode;
-      const editable = mode === "edit";
+      const editable = mode === "edit" || mode === "found";
       $("detailFile").disabled = !editable;
       $("detailFile").classList.toggle("editable", editable);
       ["detailSubcon", "detailLot"].forEach(id => {
         $(id).readOnly = !editable;
         $(id).classList.toggle("editable", editable);
       });
+      if (mode === "found") { $("detailSubcon").readOnly = true; $("detailSubcon").classList.remove("editable"); }
       $("detailQuantity").readOnly = true;
       $("detailQuantity").classList.remove("editable");
-      if (editable && state.selected) {
+      if (editable && mode !== "found" && state.selected) {
         $("detailFile").value = state.selected.actFileNo || state.selected.fileNo || "";
         $("detailSubcon").value = state.selected.actSubcon || state.selected.subcon || "";
         $("detailLot").value = state.selected.actLot || state.selected.lotNumber || "";
@@ -574,6 +580,8 @@
       const row = state.rows.find(item => item.recordKey === recordKey);
       if (!row) return;
       state.selected = row;
+      $("verifyYes").disabled = false;
+      $("verifyCard").querySelector("p").textContent = "Is this record correct?";
       state.prdRequestId++; state.prdOptions = []; state.prdLoading = false; state.prdInvalid = false; state.prdLoaded = false; setPackageConfirmed(false);
       try { state.prdSelected = row.actPrd ? JSON.parse(row.actPrd) : []; if (!Array.isArray(state.prdSelected)) throw new Error("Invalid PRD"); }
       catch (_) { state.prdSelected = []; state.prdInvalid = true; }
@@ -583,6 +591,20 @@
       ["detailSubcon", "detailStorage", "detailQuantity", "detailLot"].forEach(id => { $(id).readOnly = true; $(id).classList.remove("editable"); });
       const packageValues = parsePackage(row.actPackage); $("packageA").value = packageValues[0]; $("packageB").value = packageValues[1]; $("packageC").value = packageValues[2];
       state.detailMode = ""; $("verifyCard").classList.remove("hidden"); $("actualCard").classList.add("hidden"); updateActualPreview(); showView("detailView");
+    }
+
+    function openFoundRecord(location) {
+      state.detailReturnView = "rackLocationView";
+      state.selected = { foundDraft:true, storageArea:location, quantity:"", d365Code:"" };
+      state.prdRequestId++; state.prdOptions = []; state.prdSelected = []; state.prdLoading = false; state.prdInvalid = false; state.prdLoaded = false; setPackageConfirmed(false);
+      populateFileNoOptions("");
+      $("detailFile").insertAdjacentHTML("afterbegin", '<option value="">Select File No.</option>');
+      $("detailFile").value = ""; $("detailFile").disabled = true;
+      $("detailSubcon").value = ""; $("detailStorage").value = location; $("detailQuantity").value = "-"; $("detailLot").value = "";
+      ["detailSubcon", "detailStorage", "detailQuantity", "detailLot"].forEach(id => { $(id).readOnly = true; $(id).classList.remove("editable"); });
+      ["packageA", "packageB", "packageC"].forEach(id => { $(id).value = ""; });
+      $("verifyYes").disabled = true; $("verifyCard").querySelector("p").textContent = "No WMS record for this location. Select No to record stock found on site."; $("verifyCard").classList.remove("hidden"); $("actualCard").classList.add("hidden");
+      state.detailMode = ""; updateActualPreview(); showView("detailView");
     }
 
     async function login() {
@@ -600,13 +622,15 @@
       if (state.prdInvalid) return Swal.fire({ icon:"error", title:"Saved PRD data is invalid", text:"Contact the administrator before updating this record." });
       let selectedPrd;
       try { selectedPrd = collectPrdSelections(); } catch (error) { return Swal.fire({ icon:"warning", title:"Check PRD quantities", text:error.message }); }
+      const foundDraft = !!state.selected.foundDraft;
       const editRecord = state.detailMode === "edit";
       const fileNo = text($("detailFile").value), subcon = text($("detailSubcon").value), storageArea = text($("detailStorage").value), lotNumber = text($("detailLot").value), systemQty = number($("detailQuantity").value);
       const actRack = state.rackLocation, actLot = lotNumber, a = number($("packageA").value), b = number($("packageB").value), c = number($("packageC").value);
       const actQty = a === null || b === null ? null : (a * b) + c;
       if (!actRack || !actLot || a === null || b === null || c === null || !Number.isFinite(actQty)) return Swal.fire({ icon:"warning", title:"Complete Actual Count", text:"Enter valid numbers for Act Package A, B and C. Enter 0 when applicable." });
       if (a < 0 || b < 0 || c < 0 || actQty < 0) return Swal.fire({ icon:"warning", title:"Invalid Actual Count", text:"Act Package values cannot be negative." });
-      if (editRecord && (!fileNo || !subcon || !storageArea || !lotNumber || systemQty === null)) return Swal.fire({ icon:"warning", title:"Complete Record Details", text:"File No., Subcon, Storage Area, System Qty, and Lot Number are required." });
+      if (editRecord && (!fileNo || !subcon || !storageArea || !lotNumber || (systemQty === null && state.selected.sourceFileName !== "__FOUND_ON_SITE__"))) return Swal.fire({ icon:"warning", title:"Complete Record Details", text:"File No., Subcon, Storage Area, System Qty, and Lot Number are required." });
+      if (foundDraft && (!fileNo || !subcon || !state.selected.d365Code)) return Swal.fire({ icon:"warning", title:"Check File No.", text:"Select a File No. with one unambiguous D365 Code and Subcon in the imported inventory." });
       const actPackage = `${a} x ${b} + ${c}`;
       const idCounts = new Map();
       selectedPrd.forEach(item => { const id = text(item.prodId).toUpperCase(); idCounts.set(id, (idCounts.get(id) || 0) + 1); });
@@ -618,6 +642,20 @@
       if (!confirm.isConfirmed) return;
       showLoading(editRecord ? "Updating record..." : "Saving actual inventory...");
       try {
+        if (foundDraft) {
+          await api("createFoundActual", { username:state.username, password:state.password, fileNo, d365Code:state.selected.d365Code, actRack, actLot, actQty:String(actQty), actPackage, actPrd:JSON.stringify(selectedPrd) });
+          try {
+            const snapshot = await api("getMobileSnapshot", { username:state.username, password:state.password });
+            if (!Array.isArray(snapshot.rows) || snapshot.version == null) throw new Error("Invalid inventory response");
+            state.rows = snapshot.rows; dataVersion = snapshot.version; indexRackLocations();
+            Swal.close(); await Swal.fire({ icon:"success", title:"Found on site saved" }); selectRackGroup(state.rackGroup);
+          } catch (_) {
+            syncPending = true; state.selected = null; Swal.close();
+            await Swal.fire({ icon:"warning", title:"Saved; refresh needed", text:"The record was saved but the latest inventory could not be loaded. Reload before adding another record." });
+            renderRackGroups(); showView("rackGroupView");
+          }
+          return;
+        }
         const result = await api("saveActual", { username:state.username, password:state.password, recordKey:state.selected.recordKey, expectedRevision:state.selected.revision, actRack, actLot, actQty:String(actQty), actPackage, actPrd:JSON.stringify(selectedPrd), editRecord:String(editRecord), fileNo, subcon, storageArea, lotNumber, quantity:systemQty === null ? "" : String(systemQty) });
         const previousStorageArea = text(state.selected.storageArea).toUpperCase();
         Object.assign(state.selected, { recordKey:result.recordKey, fileNo:result.fileNo, subcon:result.subcon, actFileNo:result.actFileNo, actSubcon:result.actSubcon, storageArea:result.storageArea, lotNumber:result.lotNumber, quantity:result.quantity, actRack, actLot, actQty, actPackage, actPrd:result.actPrd, delta:result.delta, recordedBy:state.username, recordedAt:result.recordedAt, verificationAnswer:result.verificationAnswer, revision:result.revision });
@@ -634,6 +672,7 @@
     $("rackGroupBack").addEventListener("click", () => { renderRackGroups(); showView("rackGroupView"); });
     $("locationBack").addEventListener("click", () => selectRackGroup(state.rackGroup));
     async function chooseNoReason() {
+      if (state.selected?.foundDraft) return setDetailMode("found");
       const choice = await Swal.fire({ title:"Record does not match", text:"Choose how to continue.", icon:"question", showDenyButton:true, showCancelButton:true, confirmButtonText:"Edit details", denyButtonText:"No stock", cancelButtonText:"Cancel" });
       if (choice.isConfirmed) return setDetailMode("edit");
       if (!choice.isDenied || !state.selected) return;
@@ -652,7 +691,16 @@
       }
     }
     $("verifyYes").addEventListener("click", () => setDetailMode("confirm")); $("verifyNo").addEventListener("click", chooseNoReason);
-    $("detailFile").addEventListener("change", () => { if (state.detailMode === "edit") syncSubconWithFileNo(); });
+    $("detailFile").addEventListener("change", () => {
+      if (state.detailMode !== "edit" && state.detailMode !== "found") return;
+      syncSubconWithFileNo();
+      if (state.selected?.foundDraft) {
+        const matches = state.rows.filter(row => text(row.fileNo).toUpperCase() === text($("detailFile").value).toUpperCase());
+        const codes = [...new Set(matches.map(row => text(row.d365Code).toUpperCase()).filter(Boolean))];
+        state.selected.d365Code = codes.length === 1 ? codes[0] : "";
+        state.prdRequestId++; state.prdSelected = []; state.prdLoaded = false; state.prdLoading = false; setPackageConfirmed(false);
+      }
+    });
     $("confirmPackage").addEventListener("click", confirmPackage);
     $("editPackage").addEventListener("click", () => { setPackageConfirmed(false); $("packageA").focus(); });
     ["packageA","packageB","packageC","detailQuantity"].forEach(id => $(id).addEventListener("input", updateActualPreview)); $("saveButton").addEventListener("click", saveActual);
