@@ -170,7 +170,7 @@
       return `${String(row.subcon || '').trim().toUpperCase()}::${String(row.__d365Tail || getFileNoTail(row.fileNo) || '').trim().toUpperCase()}`;
     }
     function getSummaryDisplayDiff(qty, row = {}) {
-      return normalizeSummaryQtyValue(qty) - safeNum(row.total);
+      return safeNum(row.total) - normalizeSummaryQtyValue(qty);
     }
     function hasComparableSummaryD365(row = {}, totalD365 = normalizeSummaryQtyValue(row.__d365Qty)) {
       return normalizeSummaryQtyValue(row.__d365QtySource) > 0
@@ -1124,7 +1124,7 @@
                 ` : `<span>${formatNumOrDash(totalD365)}</span>`}
               </td>
               <td>${r.total || '-'}</td>
-              <td>${diffQty === null ? '-' : formatNumOrDash(diffQty)}</td>
+              <td class="${diffQty !== null && diffQty < 0 ? 'summary-d365-negative' : ''}">${diffQty === null ? '-' : formatNumOrDash(diffQty)}</td>
               <td>${r.boh || '-'}</td>
               <td>${r.supply || '-'}</td>
               <td>${r.delivery || '-'}</td>
@@ -1683,6 +1683,25 @@
         renderSummaryRows(summaryRowsState, summaryAllSubconsState);
       }
     }
+    let summaryStyledExcelPromise = null;
+    function getSummaryStyledExcel() {
+      if (summaryStyledExcelPromise) return summaryStyledExcelPromise;
+      summaryStyledExcelPromise = new Promise((resolve, reject) => {
+        const original = window.XLSX;
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+        script.onload = () => {
+          const styled = window.XLSX;
+          window.XLSX = original;
+          if (!styled || styled === original) return reject(new Error('Excel styling library could not be loaded.'));
+          resolve(styled);
+        };
+        script.onerror = () => { window.XLSX = original; reject(new Error('Excel styling library could not be loaded. Check your connection and try again.')); };
+        document.head.appendChild(script);
+      }).catch((error) => { summaryStyledExcelPromise = null; throw error; });
+      return summaryStyledExcelPromise;
+    }
+
     async function exportSummaryReportExcel() {
       if (!summaryRowsState.length) {
         return Swal.fire(swalTheme({ icon: 'warning', title: 'No summary data to export' }));
@@ -1693,17 +1712,31 @@
       if (!detailRows.length && !topRows.length) {
         return Swal.fire(swalTheme({ icon: 'warning', title: 'No filtered data to export' }));
       }
-      const wb = XLSX.utils.book_new();
-      const wsTop = XLSX.utils.json_to_sheet(topRows);
-      const wsDetail = XLSX.utils.json_to_sheet(detailRows);
+      Swal.fire(swalLoading('Preparing Excel...'));
+      try {
+      const excel = await getSummaryStyledExcel();
+      const wb = excel.utils.book_new();
+      const wsTop = excel.utils.json_to_sheet(topRows);
+      const wsDetail = excel.utils.json_to_sheet(detailRows);
       formatSummaryExportNumbers(wsDetail);
-      XLSX.utils.book_append_sheet(wb, wsTop, 'Summary Top');
-      XLSX.utils.book_append_sheet(wb, wsDetail, 'Summary Detail');
+      const range = excel.utils.decode_range(wsDetail['!ref']);
+      const yellowHeaders = new Set(["D365 Q'ty", 'Actual', 'Diff', 'NG']);
+      for (let col = range.s.c; col <= range.e.c; col += 1) {
+        const cell = wsDetail[excel.utils.encode_cell({ r:range.s.r, c:col })];
+        if (cell && yellowHeaders.has(cell.v)) cell.s = { fill:{ patternType:'solid', fgColor:{ rgb:'FEF08A' } }, font:{ bold:true, color:{ rgb:'111827' } } };
+      }
+      excel.utils.book_append_sheet(wb, wsTop, 'Summary Top');
+      excel.utils.book_append_sheet(wb, wsDetail, 'Summary Detail');
       const stamp = new Date();
       const pad = (n) => String(n).padStart(2, '0');
       const ts = `${stamp.getFullYear()}${pad(stamp.getMonth() + 1)}${pad(stamp.getDate())}_${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}`;
       const fileMonth = (month || 'all').replace('-', '');
-      XLSX.writeFile(wb, `SummaryReport_${fileMonth}_${ts}.xlsx`);
+      excel.writeFile(wb, `SummaryReport_${fileMonth}_${ts}.xlsx`);
+      Swal.close();
+      } catch (error) {
+        Swal.close();
+        await Swal.fire(swalTheme({ icon:'error', title:'Export failed', text:error.message || String(error) }));
+      }
     }
 
     function getD365DistinctValues(key) {

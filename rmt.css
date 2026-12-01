@@ -358,6 +358,7 @@
       border-top: 2px solid #93c5fd;
     }
     .diff-cell { font-weight: 700; }
+    .summary-d365-negative { color: #b91c1c !important; font-weight: 700; }
     .diff-positive {
       color: #111827 !important;
       background: inherit !important;
