@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily Compare | Sub-Store</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    *{box-sizing:border-box} body{margin:0;background:#f1f5f9;color:#172e43;font-family:'Segoe UI',sans-serif} header{display:flex;align-items:center;min-height:64px;padding:12px 24px;background:#7c2d12;color:#fff;font-size:19px;font-weight:700} main{max-width:1600px;margin:auto;padding:28px 24px 48px} h1{margin:0;font-size:28px} p{color:#526579} .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap} .button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border:1px solid #d8e1e9;border-radius:9px;background:#fff;color:#7c2d12;font:inherit;font-weight:700;text-decoration:none;cursor:pointer} .button:hover{background:#fff7ed}.button:active{transform:translateY(1px)}.button:focus-visible,input:focus-visible{outline:3px solid #d97706;outline-offset:2px}.button:disabled{opacity:.5;cursor:not-allowed;transform:none}.primary{background:#a43b0c;border-color:#a43b0c;color:white}.primary:hover{background:#842c0b}.panel{margin-top:22px;padding:24px;border:1px solid #dce5ec;border-radius:14px;background:#fff}.file-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.file-field{display:flex;flex-direction:column;gap:8px;font-weight:700}.file-field input{width:100%;padding:10px;border:1px solid #ccd8e3;border-radius:8px;font:inherit;font-weight:400}.actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}.hint{font-size:14px;line-height:1.5}.table-wrap{overflow:auto;max-height:65vh;border:1px solid #dce5ec;border-radius:9px} table{border-collapse:collapse;min-width:1050px;width:100%;font-size:14px} th,td{padding:10px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap} th{position:sticky;top:0;background:#a8490a;color:white;z-index:1} .summary{background:#fff2e7;font-weight:700}.num{text-align:right;font-variant-numeric:tabular-nums}.negative{color:#b91c1c}.empty{text-align:center;padding:36px;color:#526579}.result-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.result-head h2{font-size:20px;margin:0}.status{color:#526579;font-size:14px}.swal2-confirm{background:#a43b0c!important}@media(max-width:760px){main{padding:20px 14px 36px}.panel{padding:16px}.file-grid{grid-template-columns:1fr}.top{align-items:flex-start}h1{font-size:24px}}
+    :root{--ink:#172e43;--muted:#526579;--line:#dce5ec;--accent:#a43b0c;--accent-dark:#7c2d12;--surface:#fff}
+    body{background:#f2f5f8} header{gap:12px;padding:13px clamp(18px,3vw,40px);min-height:68px;background:#7c2d12} .brand-icon{display:grid;place-items:center;width:36px;height:36px;border:1px solid rgba(255,255,255,.35);border-radius:9px} .brand-icon svg,.action-icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    main{max-width:1600px;padding:30px clamp(18px,3vw,40px) 48px}.top{align-items:center;gap:18px}.top h1{font-size:clamp(25px,2.4vw,32px);letter-spacing:-.02em}.top p{margin:6px 0 0}.button{gap:8px;transition:background .16s,border-color .16s,transform .16s}.panel{margin-top:24px;padding:26px;border-color:var(--line)}
+    .section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}.section-heading h2,.result-head h2{margin:0;font-size:20px;letter-spacing:-.01em}.section-heading p,.result-head p{margin:6px 0 0;font-size:14px;line-height:1.5}.local-note{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #dce5ec;border-radius:7px;background:#f7f9fb;color:#526579;font-size:12px;font-weight:600;white-space:nowrap}.local-note svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+    .file-grid{gap:14px}.file-field{min-width:0;padding:17px;border:1px solid #e0e7ed;border-radius:10px;background:#fafbfd;gap:9px}.file-title{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:15px}.file-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#fff0e4;color:var(--accent)}.file-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.file-subtitle{color:var(--muted);font-size:13px;font-weight:400}.file-field input{min-width:0;padding:7px;background:#fff;color:#526579;font-size:13px}.file-field input::file-selector-button{margin-right:10px;padding:8px 12px;border:0;border-radius:6px;background:#fff0e4;color:#87300e;font:inherit;font-weight:700;cursor:pointer}.file-field input::file-selector-button:hover{background:#ffdfc6}
+    .compare-footer{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-top:18px}.hint{max-width:900px;margin:0;font-size:13px;line-height:1.55}.actions{margin:0;flex-shrink:0}.result-head{margin-bottom:18px}.status{margin-bottom:0}.table-wrap{max-height:65vh;background:#fff}.table-wrap table{font-size:13px}.table-wrap th,.table-wrap td{padding:12px 14px}.table-wrap th{background:#a8490a}.table-wrap tbody tr:not(.summary):hover{background:#f8fafc}.empty{padding:46px 20px}.primary:disabled{background:#bd8b77;color:#fff;opacity:.75}
+    @media(max-width:900px){.file-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.compare-footer{align-items:flex-start;flex-direction:column}.actions{width:100%}}
+    @media(max-width:600px){header{font-size:16px}.brand-icon{width:32px;height:32px}main{padding:22px 14px 36px}.top{align-items:flex-start}.top>a{width:100%}.panel{padding:18px;margin-top:18px}.section-heading{flex-direction:column}.file-grid{grid-template-columns:1fr}.file-field{padding:14px}.actions .button{flex:1}.result-head{align-items:flex-start}.result-head .button{width:100%}}
+    @media(prefers-reduced-motion:reduce){.button{transition:none}}
+    .workspace-grid{display:grid;grid-template-columns:minmax(270px,320px) minmax(0,1fr);gap:20px;align-items:start;margin-top:24px}
+    .workspace-grid .panel{min-width:0;margin-top:0}.source-panel{padding:20px}.source-panel .section-heading{flex-direction:column;gap:12px;margin-bottom:16px}.source-panel .file-grid{grid-template-columns:1fr;gap:10px}.source-panel .file-field{padding:12px;gap:7px}.source-panel .file-subtitle{font-size:12px}.source-panel .compare-footer{flex-direction:column;align-items:stretch;margin-top:16px;gap:14px}.source-panel .actions{width:100%;display:flex}.source-panel .actions .button{flex:1}.source-panel .hint{font-size:12px}.results-panel{padding:22px}.results-panel .table-wrap{max-height:70vh}
+    @media(max-width:900px){.workspace-grid{grid-template-columns:1fr}.source-panel .file-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.source-panel .section-heading{flex-direction:row}.source-panel .actions{width:auto;align-self:flex-start}.source-panel .actions .button{flex:initial}}
+    @media(max-width:700px){.source-panel .file-grid{grid-template-columns:1fr}.source-panel .section-heading{flex-direction:column}.source-panel .actions{width:100%}.source-panel .actions .button{flex:1}.results-panel{padding:18px}}
+    @media(min-width:901px){
+      header{min-height:58px;padding-top:8px;padding-bottom:8px}
+      main{padding-top:18px;padding-bottom:28px}
+      .top h1{font-size:26px}.top p{margin-top:3px}
+      .workspace-grid{margin-top:16px;gap:16px}
+      .source-panel{padding:16px}.source-panel .section-heading{gap:6px;margin-bottom:12px}
+      .source-panel .section-heading h2{font-size:18px}.source-panel .section-heading p{margin-top:3px;font-size:13px}
+      .source-panel .local-note{padding:4px 8px}.source-panel .file-grid{gap:10px}
+      .source-panel .file-field{padding:0;border:0;background:transparent;gap:5px}
+      .source-panel .file-title{font-size:14px}.source-panel .file-icon{width:25px;height:25px}
+      .source-panel .file-icon svg{width:15px;height:15px}.source-panel .file-subtitle{display:none}
+      .source-panel .file-field input{padding:5px}.source-panel .file-field input::file-selector-button{padding:6px 9px}
+      .source-panel .compare-footer{margin-top:12px;gap:10px}.source-panel .hint{line-height:1.4}
+      .results-panel{padding:18px}.results-panel .table-wrap{max-height:calc(100vh - 250px)}
+    }
+    .compare-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:14px}
+    .compare-summary-card{min-width:0;padding:10px 12px;border:1px solid #dce5ec;border-radius:9px;background:#fafbfd;text-align:left;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+    .compare-summary-card:hover:not(:disabled){border-color:#b85a27;background:#fff7ed}.compare-summary-card[aria-pressed="true"]{border-color:#a43b0c;background:#fff0e4;box-shadow:inset 0 0 0 1px #a43b0c}.compare-summary-card:focus-visible{outline:3px solid #d97706;outline-offset:2px}.compare-summary-card:disabled{cursor:not-allowed;opacity:.7}
+    .compare-summary-label{display:block;color:#526579;font-size:12px;font-weight:700}
+    .compare-summary-value{display:block;margin-top:3px;color:#172e43;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .compare-summary-value.negative{color:#b91c1c}.compare-summary-note{display:block;margin-top:3px;color:#526579;font-size:11px;line-height:1.35}
+    .table-wrap th{padding:0}.column-control{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:10px 12px;border:0;background:transparent;color:#fff;font:inherit;font-weight:700;text-align:left;cursor:pointer}.column-control:hover,.column-control:focus-visible{background:#7c2d12}.column-control:focus-visible{outline:2px solid white;outline-offset:-3px}.column-indicator{font-size:12px;opacity:.8}.column-control.is-active .column-indicator{opacity:1;color:#ffe2a8}
+    .result-head .status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+</head>
+<body>
+<header><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 7 8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"/></svg></span>Sub-Store Inventory Data Check</header>
+<main>
+  <div class="top"><div><h1>Daily Compare</h1><p>Compare a WMS stock file against CHP and G1P WIP files.</p></div><a class="button" href="Sub-Store.html">&larr; Workspaces</a></div>
+  <div class="workspace-grid">
+  <section class="panel source-panel" aria-label="Comparison files">
+    <div class="section-heading"><div><h2>Source files</h2><p>Select the three Excel files for this comparison.</p></div><span class="local-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Processed in this browser</span></div>
+    <div class="file-grid">
+      <label class="file-field"><span class="file-title"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 16h8"/></svg></span>WMS Stock</span><span class="file-subtitle">Stock and location data</span><input id="wms" type="file" accept=".xlsx,.xls"></label>
+      <label class="file-field"><span class="file-title"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 16h8"/></svg></span>CHP WIP</span><span class="file-subtitle">D365 balance for CHP</span><input id="chp" type="file" accept=".xlsx,.xls"></label>
+      <label class="file-field"><span class="file-title"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 16h8"/></svg></span>G1P WIP</span><span class="file-subtitle">D365 balance for G1P</span><input id="g1p" type="file" accept=".xlsx,.xls"></label>
+    </div>
+    <div class="compare-footer"><p class="hint">Matched by D365 Code / Item Number. WIP includes RECS only.<br>Delta = D365 Balance - WMS Balance. Missing WMS is treated as zero for Delta; missing D365 is not calculated.</p>
+    <div class="actions"><button class="button" id="clear" type="button">Clear</button><button class="button primary" id="compare" type="button" disabled>Compare files</button></div></div>
+  </section>
+  <section class="panel results-panel" aria-label="Comparison results">
+    <div class="result-head"><div><h2>Comparison results</h2><p id="resultStatus" class="status" aria-live="polite">Select all three files to begin.</p></div><button class="button" id="export" type="button" disabled>Export Excel</button></div>
+    <div class="compare-summary" aria-label="Comparison summary" aria-live="polite">
+      <button type="button" class="compare-summary-card" data-card-filter="all" aria-pressed="false" disabled><span class="compare-summary-label">D365 Codes</span><strong class="compare-summary-value" id="summaryCodes">-</strong><span class="compare-summary-note">All codes</span></button>
+      <button type="button" class="compare-summary-card" data-card-filter="wms" aria-pressed="false" disabled><span class="compare-summary-label">WMS Balance</span><strong class="compare-summary-value" id="summaryWms">-</strong><span class="compare-summary-note">Codes with WMS stock</span></button>
+      <button type="button" class="compare-summary-card" data-card-filter="d365" aria-pressed="false" disabled><span class="compare-summary-label">D365 Balance</span><strong class="compare-summary-value" id="summaryD365">-</strong><span class="compare-summary-note">Codes with D365 data</span></button>
+      <button type="button" class="compare-summary-card" data-card-filter="delta" aria-pressed="false" disabled><span class="compare-summary-label">Delta +/-</span><strong class="compare-summary-value" id="summaryDelta">-</strong><span class="compare-summary-note" id="summaryDeltaNote">D365 - WMS</span></button>
+      <button type="button" class="compare-summary-card" data-card-filter="true" aria-pressed="false" disabled><span class="compare-summary-label">Accuracy: TRUE</span><strong class="compare-summary-value" id="summaryTrue">-</strong><span class="compare-summary-note">Delta is zero or positive</span></button>
+      <button type="button" class="compare-summary-card" data-card-filter="false" aria-pressed="false" disabled><span class="compare-summary-label">Accuracy: FALSE</span><strong class="compare-summary-value negative" id="summaryFalse">-</strong><span class="compare-summary-note">Delta is negative</span></button>
+      <button type="button" class="compare-summary-card" data-card-filter="missing" aria-pressed="false" disabled><span class="compare-summary-label">Missing Data</span><strong class="compare-summary-value" id="summaryMissing">-</strong><span class="compare-summary-note">WMS or D365 absent</span></button>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Item no</th><th>D365 Code</th><th>Row Type</th><th>Location</th><th>Lot Number</th><th class="num">WMS-Bal</th><th class="num">D365-Bal</th><th class="num">Delta +/-</th><th>Accuracy</th><th class="num">%</th></tr></thead><tbody id="results"><tr><td class="empty" colspan="10">No comparison yet.</td></tr></tbody></table></div>
+  </section>
+  </div>
+</main>
+<script src="substore-daily-compare.js"></script>
+</body>
+</html>
