@@ -69,13 +69,14 @@ function parseWip(rows, source) {
 }
 function buildReport(wms, chp, g1p) {
   const codes = [...new Set([...wms.keys(), ...chp.keys(), ...g1p.keys()])].sort();
-  return codes.map((code, i) => {
+  return codes.map(code => {
     const group = wms.get(code), hasD365 = chp.has(code) || g1p.has(code);
     const balance = hasD365 ? (chp.get(code) || 0) + (g1p.get(code) || 0) : null;
     const wmsBalance = group ? group.total : null;
     const delta = balance === null ? null : balance - (wmsBalance ?? 0);
-    return {code, number:i+1, group, balance, wmsBalance, delta};
-  });
+    return {code, group, balance, wmsBalance, delta};
+  }).filter(item => !(item.balance === 0 && (item.wmsBalance === 0 || item.wmsBalance === null)))
+    .map((item, index) => ({...item, number:index + 1}));
 }
 function reportRows(data) {
   const rows = [];
