@@ -366,8 +366,9 @@
       state.rackGroup = group;
       $("rackLocationTitle").textContent = `Rack ${group} Locations`;
       const locationGroups = RACK_MAP[group].reduce((groups, location) => {
-        const prefix = location.split("-")[0];
-        (groups[prefix] ||= []).push(location);
+        const match = location.match(/-(\d+)$/);
+        const label = match ? `Group ${Number(match[1])}` : location.split("-")[0];
+        (groups[label] ||= []).push(location);
         return groups;
       }, {});
       $("rackLocationCards").innerHTML = Object.entries(locationGroups).map(([prefix, locations]) => {
