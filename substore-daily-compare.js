@@ -81,7 +81,7 @@ function buildReport(wms, chp, g1p) {
 function reportRows(data) {
   const rows = [];
   data.forEach(item => {
-    rows.push([item.number,item.code,'Summary','','',item.wmsBalance,item.balance,item.delta,item.wmsBalance === null || item.balance === null ? '' : item.delta >= 0 ? 'TRUE' : 'FALSE',balanceRatio(item.balance,item.wmsBalance)]);
+    rows.push([item.number,item.code,'Summary','','',item.wmsBalance,item.balance,item.delta,item.wmsBalance === null || item.balance === null ? '' : item.delta === 0 ? 'TRUE' : 'FALSE',balanceRatio(item.balance,item.wmsBalance)]);
     if (item.group) item.group.locations.forEach(loc => rows.push(['','','Location',loc.location,loc.lot,loc.amount,'','','','']));
   });
   const complete = data.every(item => item.wmsBalance !== null && item.balance !== null);
@@ -89,7 +89,7 @@ function reportRows(data) {
   const d365Total = data.reduce((sum,item) => sum + (item.balance ?? 0),0);
   const compared = data.filter(item => item.delta !== null);
   const totalDelta = compared.length ? compared.reduce((sum,item) => sum + item.delta,0) : null;
-  rows.push([complete ? 'Total' : 'Total (calculated deltas)','','','','',wmsTotal,d365Total,totalDelta,complete && totalDelta !== null ? totalDelta >= 0 ? 'TRUE' : 'FALSE' : '',balanceRatio(d365Total,wmsTotal)]);
+  rows.push([complete ? 'Total' : 'Total (calculated deltas)','','','','',wmsTotal,d365Total,totalDelta,complete && totalDelta !== null ? totalDelta === 0 ? 'TRUE' : 'FALSE' : '',balanceRatio(d365Total,wmsTotal)]);
   return rows;
 }
 function visibleReport() {
@@ -99,8 +99,8 @@ function visibleReport() {
     if (cardFilter === 'wms' && item.wmsBalance === null) return false;
     if (cardFilter === 'd365' && item.balance === null) return false;
     if (cardFilter === 'delta' && (item.delta === null || item.delta === 0)) return false;
-    if (cardFilter === 'true' && (item.wmsBalance === null || item.balance === null || item.delta < 0)) return false;
-    if (cardFilter === 'false' && (item.wmsBalance === null || item.balance === null || item.delta >= 0)) return false;
+    if (cardFilter === 'true' && (item.wmsBalance === null || item.balance === null || item.delta !== 0)) return false;
+    if (cardFilter === 'false' && (item.wmsBalance === null || item.balance === null || item.delta === 0)) return false;
     if (cardFilter === 'missing' && item.wmsBalance !== null && item.balance !== null) return false;
     const rows = reportRows([item]).slice(0, -1);
     return active.every(([column, value]) => rows.some(row => {
@@ -166,8 +166,8 @@ function renderReport() {
     card.setAttribute('aria-pressed', String(card.dataset.cardFilter === (cardFilter || 'all')));
   });
   document.getElementById('summaryCodes').textContent = display(report.length);
-  document.getElementById('summaryTrue').textContent = display(report.filter(item => item.wmsBalance !== null && item.balance !== null && item.delta >= 0).length);
-  document.getElementById('summaryFalse').textContent = display(report.filter(item => item.wmsBalance !== null && item.balance !== null && item.delta < 0).length);
+  document.getElementById('summaryTrue').textContent = display(report.filter(item => item.wmsBalance !== null && item.balance !== null && item.delta === 0).length);
+  document.getElementById('summaryFalse').textContent = display(report.filter(item => item.wmsBalance !== null && item.balance !== null && item.delta !== 0).length);
   document.getElementById('summaryMissing').textContent = display(report.filter(item => item.wmsBalance === null || item.balance === null).length);
   document.getElementById('summaryWms').textContent = display(total[5]);
   document.getElementById('summaryD365').textContent = display(total[6]);
